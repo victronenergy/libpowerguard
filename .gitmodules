@@ -1,0 +1,12 @@
+[submodule "ext/velib"]
+	path = ext/velib
+	url = git@github.com:victronenergy/velib.git
+	update = none
+[submodule "ext/veutil"]
+	path = ext/veutil
+	url = git@github.com:victronenergy/veutil.git
+	update = none
+[submodule "ext/velib_python"]
+	path = ext/velib_python
+	url = git@github.com:victronenergy/velib_python.git
+	update = none

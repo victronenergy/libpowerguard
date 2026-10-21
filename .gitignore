@@ -1,0 +1,6 @@
+build/
+build-tests/
+.DS_Store
+coverage/
+.vscode/settings.json
+__pycache__
