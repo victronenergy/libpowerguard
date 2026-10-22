@@ -1,0 +1,60 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - '**'
+
+jobs:
+  # velib is private, its tests need a deploy key and are not run yet
+  veutil:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+
+      # The submodules are marked update = none and use SSH URLs, fetch the public ones over HTTPS
+      - name: Fetch submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --checkout --depth 1 ext/veutil
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-tools-dev-tools libgtest-dev lcov
+
+      - name: Build and run tests
+        run: |
+          mkdir -p test-results
+          ./scripts/test_veutil.sh "--gtest_output=xml:$PWD/test-results/results.xml"
+
+      - name: Report test results
+        uses: dorny/test-reporter@v2
+        if: always()   # ensure results are shown even if tests fail
+        with:
+          name: veutil GoogleTest Results
+          path: test-results/results.xml
+          reporter: java-junit
+
+  velib_python:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+
+      # The submodules are marked update = none and use SSH URLs, fetch the public ones over HTTPS
+      - name: Fetch submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --checkout --depth 1 ext/velib_python
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dbus python3-dbus python3-gi python3-coverage
+
+      - name: Run tests
+        run: PYTHON=/usr/bin/python3 ./scripts/test_velib_python.sh

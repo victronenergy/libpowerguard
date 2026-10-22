@@ -10,13 +10,16 @@ extern "C" {
 
 DEFINE_FFF_GLOBALS;
 
-FAKE_VALUE_FUNC4(veBool, onChange, PowerGuardDirection, PowerGuardField, PowerGuardLimits const*, void*);
-FAKE_VALUE_FUNC4(veBool, onChangeOther, PowerGuardDirection, PowerGuardField, PowerGuardLimits const*, void*);
+FAKE_VALUE_FUNC4(veBool, onChange, PowerGuardDirection, PowerGuardField,
+                 PowerGuardLimits const *, void *);
+FAKE_VALUE_FUNC4(veBool, onChangeOther, PowerGuardDirection, PowerGuardField,
+                 PowerGuardLimits const *, void *);
 
 /* The proposed pointer is only valid during the callback, keep a copy */
 static PowerGuardLimits lastProposed;
 
-static veBool recordProposed(PowerGuardDirection, PowerGuardField, PowerGuardLimits const* proposed, void*) {
+static veBool recordProposed(PowerGuardDirection, PowerGuardField,
+                             PowerGuardLimits const *proposed, void *) {
     lastProposed = *proposed;
     return onChange_fake.return_val;
 }
@@ -34,8 +37,8 @@ class PowerGuardTest : public ::testing::Test {
         RESET_FAKE(onChange);
         RESET_FAKE(onChangeOther);
         FFF_RESET_HISTORY();
-        onChange_fake.return_val      = veTrue;
-        onChange_fake.custom_fake     = recordProposed;
+        onChange_fake.return_val = veTrue;
+        onChange_fake.custom_fake = recordProposed;
         onChangeOther_fake.return_val = veTrue;
         memset(&lastProposed, 0, sizeof(lastProposed));
 
@@ -44,8 +47,8 @@ class PowerGuardTest : public ::testing::Test {
 
         memset(&config, 0, sizeof(config));
         config.consumption.phaseCount = 3;
-        config.consumption.onChange   = onChange;
-        config.consumption.ctx        = &consumptionCtx;
+        config.consumption.onChange = onChange;
+        config.consumption.ctx = &consumptionCtx;
     }
 
     void TearDown() override {
@@ -53,18 +56,16 @@ class PowerGuardTest : public ::testing::Test {
         veItemDeleteBranch(&root);
     }
 
-    struct VeItem* item(char const* path) {
-        return veItemByUid(&root, path);
-    }
+    struct VeItem *item(char const *path) { return veItemByUid(&root, path); }
 
-    float floatValue(char const* path) {
+    float floatValue(char const *path) {
         VeVariant v;
         veItemLocalValue(item(path), &v);
         EXPECT_EQ(v.type.tp, VE_FLOAT);
         return v.value.Float;
     }
 
-    sn32 intValue(char const* path) {
+    sn32 intValue(char const *path) {
         VeVariant v;
         veItemLocalValue(item(path), &v);
         EXPECT_EQ(v.type.tp, VE_SN32);
@@ -72,12 +73,12 @@ class PowerGuardTest : public ::testing::Test {
     }
 
     /* Simulates a write coming from D-Bus */
-    veBool writeFloat(char const* path, float value) {
+    veBool writeFloat(char const *path, float value) {
         VeVariant v;
         return veItemSet(item(path), veVariantFloat(&v, value));
     }
 
-    veBool writeInt(char const* path, sn32 value) {
+    veBool writeInt(char const *path, sn32 value) {
         VeVariant v;
         return veItemSet(item(path), veVariantSn32(&v, value));
     }
@@ -109,7 +110,7 @@ TEST_F(PowerGuardTest, initSinglePhase) {
 
 TEST_F(PowerGuardTest, initBothDirections) {
     config.production.phaseCount = 1;
-    config.production.onChange   = onChangeOther;
+    config.production.onChange = onChangeOther;
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     EXPECT_NE(item("PowerGuard/Consumption/Ac/L3/Current"), nullptr);
@@ -137,7 +138,7 @@ TEST_F(PowerGuardTest, initRejectsMissingRoot) {
 
 TEST_F(PowerGuardTest, unsupportedDirectionDoesNotNeedCallback) {
     config.production.phaseCount = 0;
-    config.production.onChange   = NULL;
+    config.production.onChange = NULL;
     EXPECT_TRUE(powerGuardInit(&pg, &root, &config));
 }
 
@@ -219,8 +220,10 @@ TEST_F(PowerGuardTest, nonNumericWriteRejected) {
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
     VeVariant v;
 
-    EXPECT_FALSE(veItemSet(item("PowerGuard/Consumption/Ac/Power"), veVariantStr(&v, "1000")));
-    EXPECT_FALSE(veItemSet(item("PowerGuard/Consumption/Ac/Power"), veVariantInvalidType(&v, VE_FLOAT)));
+    EXPECT_FALSE(veItemSet(item("PowerGuard/Consumption/Ac/Power"),
+                           veVariantStr(&v, "1000")));
+    EXPECT_FALSE(veItemSet(item("PowerGuard/Consumption/Ac/Power"),
+                           veVariantInvalidType(&v, VE_FLOAT)));
 
     EXPECT_EQ(onChange_fake.call_count, 0u);
     EXPECT_EQ(floatValue("PowerGuard/Consumption/Ac/Power"), -1.0f);
@@ -228,8 +231,8 @@ TEST_F(PowerGuardTest, nonNumericWriteRejected) {
 
 TEST_F(PowerGuardTest, productionUsesItsOwnCallback) {
     config.production.phaseCount = 1;
-    config.production.onChange   = onChangeOther;
-    config.production.ctx        = &productionCtx;
+    config.production.onChange = onChangeOther;
+    config.production.ctx = &productionCtx;
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     EXPECT_TRUE(writeFloat("PowerGuard/Production/Ac/Power", 500.0f));
@@ -281,7 +284,7 @@ TEST_F(PowerGuardTest, reconfigureMorePhasesAddsInitialValues) {
 
 TEST_F(PowerGuardTest, reconfigureRemovesDirection) {
     config.production.phaseCount = 1;
-    config.production.onChange   = onChangeOther;
+    config.production.onChange = onChangeOther;
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     config.consumption.phaseCount = 0;
@@ -306,7 +309,7 @@ TEST_F(PowerGuardTest, reconfigureAddsDirection) {
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     config.production.phaseCount = 3;
-    config.production.onChange   = onChangeOther;
+    config.production.onChange = onChangeOther;
     ASSERT_TRUE(powerGuardConfigure(&pg, &config));
 
     EXPECT_EQ(intValue("PowerGuard/Production/Active"), 0);
@@ -317,8 +320,8 @@ TEST_F(PowerGuardTest, reconfigureInvalidChangesNothing) {
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     config.consumption.phaseCount = 1;
-    config.production.phaseCount  = 1;
-    config.production.onChange    = NULL;
+    config.production.phaseCount = 1;
+    config.production.onChange = NULL;
     EXPECT_FALSE(powerGuardConfigure(&pg, &config));
 
     EXPECT_NE(item("PowerGuard/Consumption/Ac/L3/Current"), nullptr);
@@ -333,7 +336,7 @@ TEST_F(PowerGuardTest, reconfigureChangesCallback) {
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     config.consumption.onChange = onChangeOther;
-    config.consumption.ctx      = &productionCtx;
+    config.consumption.ctx = &productionCtx;
     ASSERT_TRUE(powerGuardConfigure(&pg, &config));
 
     EXPECT_TRUE(writeFloat("PowerGuard/Consumption/Ac/Power", 1000.0f));
@@ -403,7 +406,7 @@ TEST_F(PowerGuardTest, deinitRemovesOnlyPowerGuardPaths) {
     VeVariant v;
     veItemCreateBasic(&root, "Mgmt/ProcessName", veVariantStr(&v, "test"));
     config.production.phaseCount = 3;
-    config.production.onChange   = onChangeOther;
+    config.production.onChange = onChangeOther;
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
 
     powerGuardDeinit(&pg);
@@ -445,13 +448,16 @@ TEST_F(PowerGuardTest, invalidatedActiveIsInactive) {
     EXPECT_FALSE(lastProposed.active);
 }
 
-/* Only possible when the service writes the items directly, bypassing the library */
+/* Only possible when the service writes the items directly, bypassing the
+ * library */
 TEST_F(PowerGuardTest, nonNumericStoredValueIsUnset) {
     ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
     VeVariant v;
 
-    veItemOwnerSet(item("PowerGuard/Consumption/Active"), veVariantStr(&v, "1"));
-    veItemOwnerSet(item("PowerGuard/Consumption/Ac/Power"), veVariantStr(&v, "3000"));
+    veItemOwnerSet(item("PowerGuard/Consumption/Active"),
+                   veVariantStr(&v, "1"));
+    veItemOwnerSet(item("PowerGuard/Consumption/Ac/Power"),
+                   veVariantStr(&v, "3000"));
 
     PowerGuardLimits limits;
     powerGuardGetLimits(&pg, POWERGUARD_CONSUMPTION, &limits);
