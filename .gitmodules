@@ -10,3 +10,7 @@
 	path = ext/velib_python
 	url = git@github.com:victronenergy/velib_python.git
 	update = none
+[submodule "ext/aiovelib"]
+	path = ext/aiovelib
+	url = git@github.com:victronenergy/aiovelib.git
+	update = none

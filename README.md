@@ -117,6 +117,7 @@ They publish the paths under an existing item of your service and forward writes
 | `velib/` | C | velib (`VeItem`) |
 | `veutil/` | C++ / Qt | veutil (`VeQItem`) |
 | `velib_python/` | Python | velib_python (`VeDbusService`) |
+| `aiovelib/` | Python / asyncio | aiovelib (`Service`) |
 
 All of them behave the same:
 
@@ -124,7 +125,7 @@ All of them behave the same:
 - The callback receives the whole state of the direction as it would be after the write, so it can apply the most restrictive limit. Rejecting a write keeps the previous value.
 - Writes which are not numeric are rejected without invoking the callback.
 - Reconfiguring keeps the values of the paths which remain and invokes no callback. Dropping a direction while it is active is up to the service to handle.
-- Paths are removed when no longer supported. The C and C++ helpers leave empty parents in place, velib_python removes them itself.
+- Paths are removed when no longer supported. The C and C++ helpers leave empty parents in place, velib_python removes them itself. aiovelib has no parent items.
 - The owner side setters update the paths from the service side, e.g. to give up limiting or revert a value asynchronously.
 
 Add the repository as a submodule:
@@ -253,6 +254,46 @@ powerguard.set_active(Direction.CONSUMPTION, False)
 Unlike velib_python's default behaviour, writing the current value again still invokes the callback, like the other helpers.  
 `powerguard.remove()` removes the paths. The helper also works with velib_python's `MockDbusService` in your own unit tests.
 
+### Python / aiovelib
+
+Make the module importable next to aiovelib:
+
+```python
+sys.path.insert(1, os.path.join(os.path.dirname(__file__), 'ext/libpowerguard/aiovelib'))
+```
+
+The API is the same as the velib_python helper, on an aiovelib `Service`:
+
+```python
+from powerguard import PowerGuard, Config, DirectionConfig, Direction, LIMIT_UNSET
+
+def on_change(direction, changed, proposed):
+	# Unset limits are LIMIT_UNSET (-1)
+	if proposed.power != LIMIT_UNSET and proposed.power < MIN_POWER:
+		return False  # reject, the path keeps its previous value
+
+	apply_most_restrictive(proposed)
+	return True
+
+async def main():
+	bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+	async with Service(bus, 'com.victronenergy.evcharger.example') as service:
+		powerguard = PowerGuard(service)  # no paths yet
+		powerguard.configure(Config(consumption=DirectionConfig(phase_count=3, on_change=on_change)))
+		await service.register()
+
+		# Limiting can no longer be respected
+		powerguard.set_active(Direction.CONSUMPTION, False)
+
+		await bus.wait_for_disconnect()
+```
+
+`on_change` must be a plain function, `configure()` rejects an `async def` callback: the write is answered right away. To reject asynchronously, accept the write and revert it later with `set_limits()`.  
+`SetValue` returns `0` when accepted and `1` for a non numeric value or when rejected by the callback, as any aiovelib path.  
+Unlike aiovelib's default behaviour, writing the current value again still invokes the callback, like the other helpers.  
+`set_limits()` sends a single `ItemsChanged` for all the paths of the direction.  
+`powerguard.remove()` removes the paths, and so does closing the service. The helper also works with aiovelib's `MockService` in your own unit tests.
+
 ## Tests
 
 The base libraries are submodules in `ext/`, marked `update = none` so projects adding this repository don't check them out, even with `--recursive`, as they already have their own copy.  
@@ -269,6 +310,7 @@ Extra arguments are forwarded to the test binary:
 ./scripts/test_velib.sh                        # needs cmake
 ./scripts/test_veutil.sh                       # needs qmake6 (Qt 6) and gtest
 ./scripts/test_velib_python.sh                 # needs dbus-python, PyGObject and coverage
+./scripts/test_aiovelib.sh                     # needs dbus-fast and coverage
 ./scripts/test_velib.sh --gtest_filter='PowerGuardTest.write*'
 ```
 
@@ -279,4 +321,5 @@ WITH_HTML_COVERAGE=1 ./scripts/test_velib.sh
 ```
 
 The velib and veutil tests run against their item trees directly, D-Bus writes are simulated by calling the item setters.  
-The velib_python tests use a real `VeDbusService` on a throwaway session bus (`dbus-run-session`) and call `SetValue` on its items with D-Bus typed values.
+The velib_python tests use a real `VeDbusService` on a throwaway session bus (`dbus-run-session`) and call `SetValue` on its items with D-Bus typed values.  
+The aiovelib tests export a real aiovelib `Service` on a throwaway session bus and send `SetValue` calls to it from a second bus connection.
