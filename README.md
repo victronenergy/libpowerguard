@@ -24,19 +24,23 @@ Anything else \= active
 
 **/PowerGuard/Consumption/Ac/Power**  
 D-Bus type DOUBLE (d)  
-Unit: W
+Unit: W  
+-1 \= unset
 
 **/PowerGuard/Consumption/Ac/L1/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 **/PowerGuard/Consumption/Ac/L2/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 **/PowerGuard/Consumption/Ac/L3/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 **/PowerGuard/Production/Active**  
 D-Bus type INT32 (i)  
@@ -45,19 +49,23 @@ Anything else \= active
 
 **/PowerGuard/Production/Ac/Power**  
 D-Bus type DOUBLE (d)  
-Unit: W
+Unit: W  
+-1 \= unset
 
 **/PowerGuard/Production/Ac/L1/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 **/PowerGuard/Production/Ac/L2/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 **/PowerGuard/Production/Ac/L3/Current**  
 D-Bus type DOUBLE (d)  
-Unit: A
+Unit: A  
+-1 \= unset
 
 ## FAQ
 
