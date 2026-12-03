@@ -93,3 +93,29 @@ jobs:
 
       - name: Run tests
         run: PYTHON=/usr/bin/python3 ./scripts/test_velib_python.sh
+
+  aiovelib:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+
+      # The submodules are marked update = none and use SSH URLs, fetch the public ones over HTTPS
+      - name: Fetch submodules
+        run: git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --checkout --depth 1 ext/aiovelib
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dbus
+          python -m pip install dbus-fast coverage
+
+      - name: Run tests
+        run: PYTHON=python ./scripts/test_aiovelib.sh
