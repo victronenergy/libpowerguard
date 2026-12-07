@@ -69,7 +69,8 @@ They can be added and removed at your discretion.
 ### Can a subset of the D-Bus paths be implemented?
 
 Yes, if the device doesn’t produce, there is no need to implement the production paths.  
-Equally, if it’s a single phase device, no need to implement L2 and L3.
+Equally, a single phase device only implements the current path of the phase it is connected to.  
+PowerGuard applies `Ac/Lx/Current` to phase Lx, whatever the device's `/PhaseSetting`.
 
 ### Current and/or Power controlled?
 
@@ -78,7 +79,7 @@ The device **must** implement both paths.
 A consumption controlled device should at the minimum implement:  
 /PowerGuard/Consumption/Active  
 /PowerGuard/Consumption/Ac/Power  
-/PowerGuard/Consumption/Ac/L1/Current
+/PowerGuard/Consumption/Ac/Lx/Current, for each phase the device is connected to
 
 If both the current and power limits are set at the same time, **apply the most restrictive one**.
 
