@@ -19,7 +19,7 @@ lcov --zerocounters --directory "$BUILD_DIR" --quiet
 # Extra arguments are forwarded, e.g. --gtest_filter='PowerGuardTest.Write*'
 "$BUILD_DIR/powerguard-tests" "$@"
 
-lcov --capture --directory "$BUILD_DIR" --output-file "$BUILD_DIR/coverage.info" --rc branch_coverage=1 --filter branch --include '*/veutil/src/powerguard.cpp' --ignore-errors inconsistent,unsupported,format --quiet
+lcov --capture --directory "$BUILD_DIR" --output-file "$BUILD_DIR/coverage.info" --rc branch_coverage=1 --filter branch --include '*/veutil/src/powerguard*.cpp' --ignore-errors inconsistent,unsupported,format --quiet
 
 lcov --summary "$BUILD_DIR/coverage.info" --rc branch_coverage=1
 

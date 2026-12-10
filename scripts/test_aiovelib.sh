@@ -15,7 +15,7 @@ export COVERAGE_FILE="$BUILD_DIR/.coverage"
 
 # The tests use a real aiovelib Service, run them on a throwaway session bus
 # Extra arguments are forwarded, e.g. -k write
-dbus-run-session -- "$PYTHON" -m coverage run --branch --include='*/aiovelib/powerguard.py' \
+dbus-run-session -- "$PYTHON" -m coverage run --branch --include='*/aiovelib/powerguard*.py' \
     -m unittest discover -s "$PROJECT_ROOT/aiovelib/tests" "$@"
 
 "$PYTHON" -m coverage report --show-missing

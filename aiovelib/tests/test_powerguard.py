@@ -406,6 +406,23 @@ class PowerGuardTest(unittest.IsolatedAsyncioTestCase):
 
 		self.assertEqual(self.consumption.call_count, 0)
 
+	# Values of unpublished phases are not read, so the list can be shorter
+	async def test_set_limits_ignores_unpublished_phases(self):
+		self.config.consumption.phase_count = 1
+		self.assertTrue(self.powerguard.configure(self.config))
+
+		self.powerguard.set_limits(Direction.CONSUMPTION, Limits(active=True, power=4000, current=[6]))
+		expected = Limits(active=True, power=4000, current=[6, LIMIT_UNSET, LIMIT_UNSET])
+		self.assertEqual(self.powerguard.limits(Direction.CONSUMPTION), expected)
+
+		# Too short for the published phases: nothing is sent
+		self.config.consumption.phase_count = 2
+		self.assertTrue(self.powerguard.configure(self.config))
+		with self.assertRaises(IndexError):
+			self.powerguard.set_limits(Direction.CONSUMPTION, Limits(power=1000, current=[8]))
+		self.assertEqual(self.powerguard.limits(Direction.CONSUMPTION), expected)
+		self.assertEqual(self.consumption.call_count, 0)
+
 	async def test_set_limits_does_not_invoke_callback(self):
 		self.config.consumption.phase_count = 2
 		self.assertTrue(self.powerguard.configure(self.config))
