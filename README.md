@@ -73,6 +73,8 @@ Unit: A
 
 No, if for whatever reason control is not available, the paths can be removed or even not populated to start with.  
 They can be added and removed at your discretion.
+D-Bus has no signal for a removed path, so **invalidate the paths before removing them**, `Active` first, so PowerGuard notices.  
+velib does this by itself; the helpers in this repository do it for veutil, velib_python and aiovelib too.
 
 ### Can a subset of the D-Bus paths be implemented?
 
@@ -134,6 +136,7 @@ All of them behave the same:
 - Writes which are not numeric are rejected without invoking the callback.
 - Reconfiguring keeps the values of the paths which remain and invokes no callback. Dropping a direction while it is active is up to the service to handle.
 - Paths are removed when no longer supported. The C and C++ helpers leave empty parents in place, velib_python removes them itself. aiovelib has no parent items.
+- Paths are invalidated before they are removed, `Active` first, as D-Bus has no signal for a removed path. The Python helpers send this in a single `ItemsChanged`, velib and veutil send one per path.
 - The owner side setters update the paths from the service side, e.g. to give up limiting or revert a value asynchronously.
 
 Add the repository as a submodule:

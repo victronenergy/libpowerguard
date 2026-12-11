@@ -31,6 +31,7 @@ The shared behaviour:
 - A D-Bus write builds `proposed`, the full state of that direction as it would be after the write. That goes to `onChange(direction, changedField, proposed)`. If the callback returns false, the write is rejected and the old value stays. The value is stored **after** the callback returns, so the callback must not write the same path.
 - Non-numeric writes are rejected before the callback runs (both Python helpers also reject `bool`). `Active` is stored as an int and limits as a float.
 - Reconfiguring keeps the values of paths that remain, creates new paths with initial values, removes dropped paths, and never calls the callback.
+- Removed paths are invalidated first, `Active` before the limits, because D-Bus has no removal signal and this is the only way PowerGuard notices. velib does it itself in `veItemDeleteBranch`. The C++ helper calls `produceValue(QVariant())`, which veutil's exporter sends before the item goes. Both Python helpers set them to `None` in one `with service` batch. The suites check this in `removedPathsInvalidatedFirst` / `RemovedPathsInvalidatedFirst` / `test_removed_paths_invalidated_first`.
 - The owner-side setters `setActive` and `setLimits` run no callback. They do nothing for an unsupported direction and skip phases that have no path.
 - Getting limits for an unsupported path or direction returns unset/false.
 
@@ -68,7 +69,7 @@ Style:
 
 ## Local environment notes
 
-The checkout is shared between a macOS machine and a Linux VM (aarch64, `/home/nils/shared/Documents/libpowerguard`). Expected results: velib 30 tests, veutil 34, velib_python 37 (4 of them in `PowerGuardMockDbusServiceTest`), aiovelib 40 (5 of them in `PowerGuardMockServiceTest`). Both Python suites have 100% coverage of their `powerguard.py`.
+The checkout is shared between a macOS machine and a Linux VM (aarch64, `/home/nils/shared/Documents/libpowerguard`). Expected results: velib 31 tests, veutil 35, velib_python 38 (4 of them in `PowerGuardMockDbusServiceTest`), aiovelib 41 (5 of them in `PowerGuardMockServiceTest`). Both Python suites have 100% coverage of their `powerguard.py`.
 
 The project was renamed from `powerguard-api`, so old paths may show up in caches. `build-tests/velib` and `build-tests/veutil` were generated at the old VM path `/home/nils/shared/Documents/powerguard-api`, so `test_velib.sh` fails with a CMakeCache mismatch on both machines. Delete those dirs (after asking) or build into another directory. `.vscode/settings.json` (gitignored) points to the old Mac path `/Users/nilscitoleux/Documents/powerguard-api`.
 

@@ -3,6 +3,8 @@
 
 extern "C" {
 #include <powerguard.h>
+#include <string>
+#include <vector>
 #include <velib/types/variant.h>
 #include <velib/types/ve_item_def.h>
 #include <velib/utils/ve_item_utils.h>
@@ -303,6 +305,48 @@ TEST_F(PowerGuardTest, reconfigureRemovesDirection) {
     EXPECT_EQ(item("PowerGuard/Production/Active"), nullptr);
     EXPECT_EQ(item("PowerGuard/Production/Ac/Power"), nullptr);
     EXPECT_EQ(item("PowerGuard/Production/Ac/L1/Current"), nullptr);
+}
+
+/* Items which were invalidated, see removedPathsInvalidatedFirst */
+static struct VeItem *invalidatedRoot;
+static std::vector<std::string> invalidated;
+
+static void onInvalidated(struct VeItem *item) {
+    VeVariant v;
+    char buf[128];
+
+    if (!veVariantIsValid(veItemLocalValue(item, &v))) {
+        veItemRid(invalidatedRoot, item, buf, sizeof(buf));
+        invalidated.push_back(buf);
+    }
+}
+
+/* D-Bus has no signal for a removed path. velib invalidates the item before
+ * removing it and sends that, which is what PowerGuard sees. */
+TEST_F(PowerGuardTest, removedPathsInvalidatedFirst) {
+    ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
+    std::vector<std::string> paths = {"PowerGuard/Consumption/Active",
+                                      "PowerGuard/Consumption/Ac/Power",
+                                      "PowerGuard/Consumption/Ac/L1/Current",
+                                      "PowerGuard/Consumption/Ac/L2/Current",
+                                      "PowerGuard/Consumption/Ac/L3/Current"};
+    for (std::string const &path : paths) {
+        veItemSetChanged(item(path.c_str()), onInvalidated);
+    }
+    invalidatedRoot = &root;
+    invalidated.clear();
+
+    config.consumption.phaseCount = 1;
+    ASSERT_TRUE(powerGuardConfigure(&pg, &config));
+    EXPECT_EQ(invalidated,
+              std::vector<std::string>(paths.begin() + 3, paths.end()));
+
+    invalidated.clear();
+    config.consumption.phaseCount = 0;
+    ASSERT_TRUE(powerGuardConfigure(&pg, &config));
+    EXPECT_EQ(invalidated,
+              std::vector<std::string>(paths.begin(), paths.begin() + 3));
+    EXPECT_EQ(onChange_fake.call_count, 0u);
 }
 
 TEST_F(PowerGuardTest, reconfigureAddsDirection) {

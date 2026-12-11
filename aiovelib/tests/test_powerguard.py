@@ -329,6 +329,30 @@ class PowerGuardTest(unittest.IsolatedAsyncioTestCase):
 		for path in ('Active', 'Ac/Power', 'Ac/L1/Current'):
 			self.assertFalse(self.has_path('/PowerGuard/Production/' + path))
 
+	# D-Bus has no signal for a removed path. They are invalidated first, in
+	# one ItemsChanged with Active first, which is what PowerGuard sees.
+	async def test_removed_paths_invalidated_first(self):
+		self.assertTrue(self.powerguard.configure(self.config))
+		items_changed = []
+		send_items_changed = self.service.send_items_changed
+
+		def record(changes):
+			items_changed.append(dict(changes))
+			send_items_changed(changes)
+		self.service.send_items_changed = record
+		paths = ['/PowerGuard/Consumption/' + p for p in
+			('Active', 'Ac/Power', 'Ac/L1/Current', 'Ac/L2/Current', 'Ac/L3/Current')]
+
+		self.config.consumption.phase_count = 1
+		self.assertTrue(self.powerguard.configure(self.config))
+		self.powerguard.remove()
+
+		self.assertEqual([list(c.keys()) for c in items_changed], [paths[3:], paths[:3]])
+		for changes in items_changed:
+			for path, change in changes.items():
+				self.assertEqual(change['Value'].value, [], path)
+		self.assertEqual(self.consumption.call_count, 0)
+
 	async def test_reconfigure_adds_direction(self):
 		self.assertTrue(self.powerguard.configure(self.config))
 
