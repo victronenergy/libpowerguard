@@ -69,6 +69,9 @@ static void deleteItem(QPointer<VeQItem> &item) {
     }
 
     static_cast<PowerGuardItem *>(item.data())->detach();
+    // D-Bus has no signal for a removed path. The exporter sends this before
+    // the item is removed, as velib does.
+    item->produceValue(QVariant());
     item->itemDelete();
     item.clear();
 }
@@ -149,12 +152,14 @@ void PowerGuard::applyDirection(Direction direction) {
     QString prefix = "PowerGuard/" + directionNames[directionIndex(direction)];
     DirectionItems &items = mDirections[directionIndex(direction)];
 
+    // Active first, so that a removed direction is no longer active before
+    // its limits disappear
     if (phaseCount == 0) {
+        deleteItem(items.active);
+        deleteItem(items.power);
         for (QPointer<VeQItem> &current : items.current) {
             deleteItem(current);
         }
-        deleteItem(items.power);
-        deleteItem(items.active);
         return;
     }
 

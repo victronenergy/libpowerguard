@@ -42,7 +42,10 @@ static struct VeItem *createItem(PowerGuard *pg, char const *path,
     return item;
 }
 
-/* Parents left empty are intentionally kept */
+/*
+ * Parents left empty are intentionally kept. D-Bus has no signal for a
+ * removed path, velib invalidates the item and sends that before removing it.
+ */
 static void deleteItem(struct VeItem **item) {
     if (*item == NULL) {
         return;
@@ -58,12 +61,14 @@ static void applyDirection(PowerGuard *pg, PowerGuardDirection direction) {
     char path[64];
     VeVariant v;
 
+    /* Active first, so that a removed direction is no longer active before
+     * its limits disappear */
     if (phaseCount == 0) {
+        deleteItem(&pg->directions[direction].active);
+        deleteItem(&pg->directions[direction].power);
         for (int i = 0; i < POWERGUARD_MAX_PHASES; i++) {
             deleteItem(&pg->directions[direction].current[i]);
         }
-        deleteItem(&pg->directions[direction].power);
-        deleteItem(&pg->directions[direction].active);
         return;
     }
 

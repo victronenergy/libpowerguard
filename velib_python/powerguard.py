@@ -187,11 +187,19 @@ class PowerGuard(object):
 		if phase_count > 0:
 			fields = [Field.ACTIVE, Field.POWER] + [Field.L1_CURRENT + i for i in range(phase_count)]
 
-		for field in Field:
+		removed = [_path(direction, f) for f in Field if f not in fields and _path(direction, f) in self._paths]
+		# D-Bus has no signal for a removed path. Invalidating them first, in
+		# one ItemsChanged with Active first, is what PowerGuard sees.
+		if removed:
+			with self._service as changes:
+				for path in removed:
+					changes[path] = None
+		for path in removed:
+			self._delete(path)
+
+		for field in fields:
 			path = _path(direction, field)
-			if field not in fields:
-				self._delete(path)
-			elif path not in self._paths:
+			if path not in self._paths:
 				self._create(direction, field, path)
 
 	def _create(self, direction, field, path):
@@ -207,8 +215,6 @@ class PowerGuard(object):
 		self._paths[path] = (direction, field)
 
 	def _delete(self, path):
-		if path not in self._paths:
-			return
 		del self._service[path]
 		del self._paths[path]
 

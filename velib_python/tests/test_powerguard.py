@@ -288,6 +288,25 @@ class PowerGuardTest(unittest.TestCase):
 		for path in ('Active', 'Ac/Power', 'Ac/L1/Current'):
 			self.assertNotIn('/PowerGuard/Production/' + path, self.service)
 
+	# D-Bus has no signal for a removed path. They are invalidated first, in
+	# one ItemsChanged with Active first, which is what PowerGuard sees.
+	def test_removed_paths_invalidated_first(self):
+		self.assertTrue(self.powerguard.configure(self.config))
+		items_changed = []
+		self.service.root.ItemsChanged = lambda changes: items_changed.append(dict(changes))
+		paths = ['/PowerGuard/Consumption/' + p for p in
+			('Active', 'Ac/Power', 'Ac/L1/Current', 'Ac/L2/Current', 'Ac/L3/Current')]
+
+		self.config.consumption.phase_count = 1
+		self.assertTrue(self.powerguard.configure(self.config))
+		self.powerguard.remove()
+
+		self.assertEqual([list(c.keys()) for c in items_changed], [paths[3:], paths[:3]])
+		for changes in items_changed:
+			for path, change in changes.items():
+				self.assertEqual(list(change['Value']), [], path)
+		self.assertEqual(self.consumption.call_count, 0)
+
 	def test_reconfigure_adds_direction(self):
 		self.assertTrue(self.powerguard.configure(self.config))
 

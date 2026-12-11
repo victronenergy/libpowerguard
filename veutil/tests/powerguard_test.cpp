@@ -352,6 +352,37 @@ TEST_F(PowerGuardTest, ReconfigureChangesCallback) {
     EXPECT_EQ(mProduction.callCount, 1);
 }
 
+// D-Bus has no signal for a removed path. The items are invalidated before
+// they are removed, the exporter sends that, which is what PowerGuard sees.
+TEST_F(PowerGuardTest, RemovedPathsInvalidatedFirst) {
+    ASSERT_TRUE(mPowerGuard->configure(mConfig));
+    QStringList paths = {"PowerGuard/Consumption/Active",
+                         "PowerGuard/Consumption/Ac/Power",
+                         "PowerGuard/Consumption/Ac/L1/Current",
+                         "PowerGuard/Consumption/Ac/L2/Current",
+                         "PowerGuard/Consumption/Ac/L3/Current"};
+    QStringList invalidated;
+    for (QString const &path : paths) {
+        VeQItem *i = item(path);
+        QObject::connect(i, &VeQItem::valueChanged, mRoot,
+                         [&invalidated, i, path]() {
+                             if (!i->getLocalValue().isValid()) {
+                                 invalidated << path;
+                             }
+                         });
+    }
+
+    mConfig.consumption.phaseCount = 1;
+    ASSERT_TRUE(mPowerGuard->configure(mConfig));
+    EXPECT_EQ(invalidated, paths.mid(3));
+
+    invalidated.clear();
+    mConfig.consumption.phaseCount = 0;
+    ASSERT_TRUE(mPowerGuard->configure(mConfig));
+    EXPECT_EQ(invalidated, paths.mid(0, 3));
+    EXPECT_EQ(mConsumption.callCount, 0);
+}
+
 TEST_F(PowerGuardTest, WriteToRemovedItemRejected) {
     ASSERT_TRUE(mPowerGuard->configure(mConfig));
     VeQItem *removed = item("PowerGuard/Consumption/Ac/L3/Current");
