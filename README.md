@@ -20,6 +20,7 @@ That means a multi rs solar will not need to implement EEBUS to be used in Germa
 **/PowerGuard/Consumption/Active**  
 D-Bus type INT32 (i)  
 0 \= inactive  
+1 \= active  
 Anything else \= active
 
 **/PowerGuard/Consumption/Ac/Power**  
@@ -45,6 +46,7 @@ Unit: A
 **/PowerGuard/Production/Active**  
 D-Bus type INT32 (i)  
 0 \= inactive  
+1 \= active  
 Anything else \= active
 
 **/PowerGuard/Production/Ac/Power**  
@@ -117,10 +119,15 @@ Not yet.
 If the future requires versioning, a new path will be added, /PowerGuard/Version.  
 The lack of a version will refer to this version of the API.
 
+## External Limiting
+
+See [EXTERNAL_LIMITING.md](EXTERNAL_LIMITING.md)
+
 ## Helper libraries
 
 This repository provides helpers implementing the API above, so a service only has to decide whether to accept a limit and apply it.  
-They publish the paths under an existing item of your service and forward writes coming from D-Bus to a callback.
+They publish the paths under an existing item of your service and forward writes coming from D-Bus to a callback.  
+For services which are the source of an external limit, see [External limiting helpers](#external-limiting-helpers).
 
 | Directory | Language | Base library |
 | --- | --- | --- |
@@ -304,6 +311,103 @@ async def main():
 Unlike aiovelib's default behaviour, writing the current value again still invokes the callback, like the other helpers.  
 `set_limits()` sends a single `ItemsChanged` for all the paths of the direction.  
 `powerguard.remove()` removes the paths, and so does closing the service. The helper also works with aiovelib's `MockService` in your own unit tests.
+
+### External limiting helpers
+
+Each directory also has a helper for the [external limiting API](EXTERNAL_LIMITING.md), for services which are the source of a limit, e.g. dbus-eebus.  
+A service implements either the device API or the external limiting API, never both, so it uses one of the two helpers.
+
+| Directory | Files |
+| --- | --- |
+| `velib/` | `inc/powerguard_external_limit.h`, `src/powerguard_external_limit.c` (built by the same `rules.mk`) |
+| `veutil/` | `inc/powerguard_external_limit.hpp`, `src/powerguard_external_limit.cpp`, included with `src/powerguard_external_limit.pri` |
+| `velib_python/` | `powerguard_external_limit.py` |
+| `aiovelib/` | `powerguard_external_limit.py` |
+
+All of them behave the same:
+
+- The paths are read only on D-Bus, only the service sets them. `SetValue` returns `1`, or `-1` with the C helper as velib replies to any rejected write.
+- A direction is published when it has a power limit, at least one phase, or both. Each limit path comes with its failsafe path, and a direction always has `Active` and `Failsafe/Duration`. `Name` is optional.
+- Paths are created with `Active = 0`, limits at `-1`, `Failsafe/Duration = 0` and `Name = ""`.
+- Setting the state of a direction orders the updates so PowerGuard never sees a limit without its failsafe: when deactivating, `Active` is cleared first, otherwise the failsafe values come first, then the limits, then `Active`. The Python helpers send them in a single `ItemsChanged`.
+- Reconfiguring keeps the values of the paths which remain. Removing the paths of an active direction lifts the limit.
+- Paths are invalidated before they are removed, `Active` first, as D-Bus has no signal for a removed path. The Python helpers send this in a single `ItemsChanged`, velib and veutil send one per path.
+- The paths are only removed by an explicit call. Destroying the helper leaves them in place, so that PowerGuard applies the failsafe values when the service goes away while limiting.
+
+`Failsafe/Duration` is published as `INT32`, at most `0x7FFFFFFE` (`0x7FFFFFFF` is velib's invalid value). The C and C++ helpers clamp longer durations.
+
+C / velib:
+
+```c
+#include <powerguard_external_limit.h>
+
+PowerGuardExternalLimitConfig config = {
+    .name = veTrue,
+    .consumption = {.power = veTrue, .phaseCount = 3},
+    .production = {.power = veTrue}, /* power only */
+};
+powerGuardExternalLimitInit(&eebus->limit, eebus->root, &config);
+powerGuardExternalLimitSetName(&eebus->limit, "EEBUS"); /* copied */
+
+/* Start from unset values: a limit left at 0 would be a 0 W or 0 A limit */
+PowerGuardExternalLimitState state;
+powerGuardExternalLimitStateInit(&state);
+state.active = veTrue;
+state.limit.power = 4200;
+state.failsafeDuration = 7200;
+state.failsafe.power = 4200;
+powerGuardExternalLimitSetState(&eebus->limit, POWERGUARD_CONSUMPTION, &state);
+
+/* The limit is lifted */
+powerGuardExternalLimitSetActive(&eebus->limit, POWERGUARD_CONSUMPTION, veFalse);
+
+/* Limiting is no longer offered at all */
+powerGuardExternalLimitRemove(&eebus->limit);
+```
+
+C++ / veutil, with `include(ext/libpowerguard/veutil/src/powerguard_external_limit.pri)`:
+
+```cpp
+#include "powerguard_external_limit.hpp"
+
+PowerGuardExternalLimit::Config config;
+config.name = true;
+config.consumption.power = true;
+config.consumption.phaseCount = 3;
+
+mLimit = std::make_unique<PowerGuardExternalLimit>(mServiceRoot); // no paths yet
+mLimit->configure(config);
+mLimit->setName("EEBUS");
+
+PowerGuardExternalLimit::State state;
+state.active = true;
+state.limit.power = 4200;
+state.failsafeDuration = 7200;
+state.failsafe.power = 4200;
+mLimit->setState(PowerGuardExternalLimit::Direction::CONSUMPTION, state);
+
+// Limiting is no longer offered at all, destroying mLimit keeps the paths
+mLimit->remove();
+```
+
+Python, with velib_python or aiovelib (same API):
+
+```python
+from powerguard_external_limit import (PowerGuardExternalLimit, Config, DirectionConfig, Direction,
+	State, Values)
+
+limit = PowerGuardExternalLimit(service)  # no paths yet
+limit.configure(Config(name=True, consumption=DirectionConfig(power=True, phase_count=3)))
+limit.set_name('EEBUS')
+
+limit.set_state(Direction.CONSUMPTION, State(active=True, limit=Values(power=4200),
+	failsafe_duration=7200, failsafe=Values(power=4200)))
+
+# Limiting is no longer offered at all
+limit.remove()
+```
+
+`set_state()` raises `ValueError`, without changing anything, when `failsafe_duration` is not an `int` between `0` and `DURATION_MAX` (`0x7FFFFFFE`).
 
 ## Tests
 

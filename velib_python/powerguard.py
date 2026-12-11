@@ -162,10 +162,24 @@ class PowerGuard(object):
 		self._write(_path(direction, Field.ACTIVE), 1 if active else 0)
 
 	def set_limits(self, direction, limits):
-		self._write(_path(direction, Field.ACTIVE), 1 if limits.active else 0)
-		self._write(_path(direction, Field.POWER), float(limits.power))
-		for i in range(MAX_PHASES):
-			self._write(_path(direction, Field.L1_CURRENT + i), float(limits.current[i]))
+		# Only the values of published paths are read, so a current list can be
+		# shorter than MAX_PHASES. Converted before anything is sent, so an
+		# invalid value changes nothing.
+		values = []
+		for field in Field:
+			path = _path(direction, field)
+			if path not in self._paths:
+				continue
+			if field == Field.ACTIVE:
+				value = 1 if limits.active else 0
+			elif field == Field.POWER:
+				value = float(limits.power)
+			else:
+				value = float(limits.current[field - Field.L1_CURRENT])
+			values.append((path, value))
+
+		for path, value in values:
+			self._service[path] = value
 
 	@staticmethod
 	def _is_config_valid(config):

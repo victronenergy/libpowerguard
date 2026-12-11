@@ -15,7 +15,7 @@ export COVERAGE_FILE="$BUILD_DIR/.coverage"
 
 # The tests use a real VeDbusService, run them on a throwaway session bus
 # Extra arguments are forwarded, e.g. -k write
-dbus-run-session -- "$PYTHON" -m coverage run --branch --include='*/velib_python/powerguard.py' \
+dbus-run-session -- "$PYTHON" -m coverage run --branch --include='*/velib_python/powerguard*.py' \
     -m unittest discover -s "$PROJECT_ROOT/velib_python/tests" "$@"
 
 "$PYTHON" -m coverage report --show-missing

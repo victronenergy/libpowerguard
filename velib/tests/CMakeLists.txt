@@ -40,6 +40,7 @@ enable_testing()
 
 add_library(powerguard-lib
 	../src/powerguard.c
+	../src/powerguard_external_limit.c
 
 	# velib
 	../../ext/velib/src/types/ve_item.c
@@ -64,6 +65,7 @@ target_compile_options(powerguard-lib PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall -Wex
 
 add_executable(powerguard-tests
 	test_powerguard.cpp
+	test_powerguard_external_limit.cpp
 )
 
 target_link_libraries(

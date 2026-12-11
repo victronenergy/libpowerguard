@@ -231,6 +231,21 @@ TEST_F(PowerGuardTest, nonNumericWriteRejected) {
     EXPECT_EQ(floatValue("PowerGuard/Consumption/Ac/Power"), -1.0f);
 }
 
+/* velib frees removed items right away, so unlike veutil no write can reach a
+ * removed item. Still, an item the PowerGuard doesn't know is rejected. */
+TEST_F(PowerGuardTest, writeToUnknownItemRejected) {
+    ASSERT_TRUE(powerGuardInit(&pg, &root, &config));
+    struct VeItem const *known = item("PowerGuard/Consumption/Ac/Power");
+    struct VeItem unknown;
+    VeVariant v;
+
+    memset(&unknown, 0, sizeof(unknown));
+    veItemSetSetter(&unknown, known->setFun, known->setCtx);
+
+    EXPECT_FALSE(veItemSet(&unknown, veVariantFloat(&v, 1000.0f)));
+    EXPECT_EQ(onChange_fake.call_count, 0u);
+}
+
 TEST_F(PowerGuardTest, productionUsesItsOwnCallback) {
     config.production.phaseCount = 1;
     config.production.onChange = onChangeOther;
