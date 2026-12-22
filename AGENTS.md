@@ -94,7 +94,7 @@ Style:
 
 ## Local environment notes
 
-The project was renamed from `powerguard-api`, so old paths may show up in caches. `build-tests/` was deleted on 2026-12-11 and the scripts recreate it. If `test_velib.sh` fails with a CMakeCache mismatch, the dir was generated at another path (the old `/home/nils/shared/Documents/powerguard-api`, or another environment using this checkout): delete it (after asking) or build into another directory. Because the folder is shared, make prints "Clock skew detected" and gcov may print "overwriting an existing profile data" after a rebuild. Both are harmless. `.vscode/settings.json` (gitignored) points to the old Mac path `/Users/nilscitoleux/Documents/powerguard-api`.
+If `test_velib.sh` fails with a CMakeCache mismatch, `build-tests/` was generated at another path: delete it (after asking) or build into another directory. When the checkout is a folder shared between machines, make may print "Clock skew detected" and gcov "overwriting an existing profile data" after a rebuild. Both are harmless.
 
 Linux VM (checked 2026-12-03):
 - All four suites pass. The submodules are checked out, and `qmake6`, `nproc`, `dbus-run-session`, `cmake` and `lcov` are installed. `python3` is `~/venv/bin/python3` and has dbus-python, PyGObject, dbus-fast and coverage.
